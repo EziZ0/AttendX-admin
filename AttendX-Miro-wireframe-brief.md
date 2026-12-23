@@ -1,0 +1,51 @@
+# AttendX Meetings Portal | Miro wireframe brief
+
+Source: local AttendX checkout, commit 580a3b6. The Render deployment could not be independently verified. The routes below come from the local React prototype.
+
+## Board entry and navigation
+
+Open on the prototype index. Its three entry buttons open sign-in, Host dashboard, and Employee dashboard. Preserve the state picker as reviewer navigation. Keep ordinary screen controls separate from reviewer shortcuts. A reviewer should be able to inspect a saved, failed, or loading example even when the app has no automatic transition to it.
+
+## Walkthroughs and recovery paths
+
+| Starting point | Controls and destinations to reproduce |
+|---|---|
+| Sign in | Sign in opens Host. Forgot password opens the reset request. A locked account disables sign-in and offers Reset password. Continue with EPAM SSO opens the redirect screen. Failed SSO offers retry or email sign-in. |
+| Password recovery | Send reset link opens Link sent. Resend opens Sending. Open Reset password from the index to simulate arrival from an email. Expired links lead back to Forgot password. Update password opens Success, then Sign in. |
+| Dashboards | Host can start a meeting, open a room, or inspect a meeting. The profile menu switches Host and Employee views. On My day, Find a room scrolls to the finder. The empty-state action goes to the rooms list. |
+| Meetings | Select a row for details or use its menu to edit. Create meeting and Save changes open Saving. Use the reviewer picker for Saved, then View meeting. In Room conflict, Use Borealis returns to Filled. Change time has no handler. |
+| Cancellation | Details ? Cancel meeting ? Keep meeting returns to details. Confirming shows Cancelled and disables Edit and Cancel meeting. Undo returns to default details. Not found links to the meetings list. |
+| Rooms | Switch Rooms and Availability today. Book opens New meeting and is disabled for a maintenance room. Add room or Edit opens the form. After selecting Saved, Back to rooms returns to the list. |
+| Room removal | Edit room ? Delete room ? Keep room returns to the filled form. Confirm deletion opens the blocked dialog. Close returns to the form. Deactivate room instead opens Saved. Delete is available as a form action only in edit mode. |
+| Participants | Invite people opens the dialog. Invalid or empty addresses disable sending. Valid addresses allow Send. Use the reviewer picker for Sent or Partial failure. Retry failed opens Sending. Done goes back to the directory. |
+| List recovery | Meetings, rooms and participants distinguish an empty collection from a search with no results. Preserve the distinct primary actions: create or invite for empty, Clear filters for no results, Retry for load errors. |
+
+## Screen and state inventory
+
+Links open the corresponding state when the local app is running at its default development address. Each row is a review checklist. Shared forms can use a common layout while keeping their own titles, controls, and destinations.
+
+| Area | Screen | States |
+|---|---|---|
+| Authentication | Sign in | [Empty](http://localhost:5173/#/auth/sign-in?state=empty) ? [Filled](http://localhost:5173/#/auth/sign-in?state=filled) ? [Field errors](http://localhost:5173/#/auth/sign-in?state=errors) ? [Wrong credentials](http://localhost:5173/#/auth/sign-in?state=wrong) ? [Account locked](http://localhost:5173/#/auth/sign-in?state=locked) ? [Submitting](http://localhost:5173/#/auth/sign-in?state=submitting) ? [Server error](http://localhost:5173/#/auth/sign-in?state=server) |
+| Authentication | Forgot password | [Empty](http://localhost:5173/#/auth/forgot?state=empty) ? [Filled](http://localhost:5173/#/auth/forgot?state=filled) ? [Invalid email](http://localhost:5173/#/auth/forgot?state=error) ? [Sending](http://localhost:5173/#/auth/forgot?state=sending) ? [Link sent](http://localhost:5173/#/auth/forgot?state=sent) ? [Server error](http://localhost:5173/#/auth/forgot?state=server) |
+| Authentication | Reset password | [Empty](http://localhost:5173/#/auth/reset?state=empty) ? [Weak password](http://localhost:5173/#/auth/reset?state=weak) ? [Mismatch](http://localhost:5173/#/auth/reset?state=mismatch) ? [Saving](http://localhost:5173/#/auth/reset?state=saving) ? [Success](http://localhost:5173/#/auth/reset?state=success) ? [Link expired](http://localhost:5173/#/auth/reset?state=expired) |
+| Authentication | SSO redirect | [Redirecting](http://localhost:5173/#/auth/sso?state=redirecting) ? [Failed](http://localhost:5173/#/auth/sso?state=failed) ? [No access](http://localhost:5173/#/auth/sso?state=denied) |
+| Host | Host dashboard | [Default](http://localhost:5173/#/host?state=default) ? [Loading](http://localhost:5173/#/host?state=loading) ? [Empty](http://localhost:5173/#/host?state=empty) ? [Error](http://localhost:5173/#/host?state=error) |
+| Employee | Employee dashboard | [Default](http://localhost:5173/#/employee?state=default) ? [Loading](http://localhost:5173/#/employee?state=loading) ? [Empty](http://localhost:5173/#/employee?state=empty) ? [Error](http://localhost:5173/#/employee?state=error) |
+| Meetings | Meeting list | [Default](http://localhost:5173/#/meetings?state=default) ? [Loading](http://localhost:5173/#/meetings?state=loading) ? [No meetings](http://localhost:5173/#/meetings?state=empty) ? [No results](http://localhost:5173/#/meetings?state=noresults) ? [Error](http://localhost:5173/#/meetings?state=error) |
+| Meetings | New meeting | [Empty](http://localhost:5173/#/meetings/new?state=empty) ? [Filled](http://localhost:5173/#/meetings/new?state=filled) ? [Validation errors](http://localhost:5173/#/meetings/new?state=errors) ? [Room conflict](http://localhost:5173/#/meetings/new?state=conflict) ? [Saving](http://localhost:5173/#/meetings/new?state=saving) ? [Saved](http://localhost:5173/#/meetings/new?state=saved) ? [Server error](http://localhost:5173/#/meetings/new?state=error) |
+| Meetings | Edit meeting | [Empty](http://localhost:5173/#/meetings/102/edit?state=empty) ? [Filled](http://localhost:5173/#/meetings/102/edit?state=filled) ? [Validation errors](http://localhost:5173/#/meetings/102/edit?state=errors) ? [Room conflict](http://localhost:5173/#/meetings/102/edit?state=conflict) ? [Saving](http://localhost:5173/#/meetings/102/edit?state=saving) ? [Saved](http://localhost:5173/#/meetings/102/edit?state=saved) ? [Server error](http://localhost:5173/#/meetings/102/edit?state=error) |
+| Meetings | Meeting details | [Default](http://localhost:5173/#/meetings/102?state=default) ? [Loading](http://localhost:5173/#/meetings/102?state=loading) ? [Not found](http://localhost:5173/#/meetings/102?state=notfound) ? [Cancel dialog](http://localhost:5173/#/meetings/102?state=cancel) ? [Cancelled](http://localhost:5173/#/meetings/102?state=cancelled) |
+| Meeting rooms | Room list | [Default](http://localhost:5173/#/rooms?state=default) ? [Loading](http://localhost:5173/#/rooms?state=loading) ? [No rooms](http://localhost:5173/#/rooms?state=empty) ? [No results](http://localhost:5173/#/rooms?state=noresults) ? [Error](http://localhost:5173/#/rooms?state=error) |
+| Meeting rooms | Room availability | [Default](http://localhost:5173/#/rooms?tab=availability&state=default) ? [Loading](http://localhost:5173/#/rooms?tab=availability&state=loading) ? [No rooms](http://localhost:5173/#/rooms?tab=availability&state=empty) ? [No results](http://localhost:5173/#/rooms?tab=availability&state=noresults) ? [Error](http://localhost:5173/#/rooms?tab=availability&state=error) |
+| Meeting rooms | New room | [Empty](http://localhost:5173/#/rooms/new?state=empty) ? [Filled](http://localhost:5173/#/rooms/new?state=filled) ? [Validation errors](http://localhost:5173/#/rooms/new?state=errors) ? [Duplicate name](http://localhost:5173/#/rooms/new?state=duplicate) ? [Saving](http://localhost:5173/#/rooms/new?state=saving) ? [Saved](http://localhost:5173/#/rooms/new?state=saved) ? [Server error](http://localhost:5173/#/rooms/new?state=error) ? [Delete dialog](http://localhost:5173/#/rooms/new?state=delete) ? [Delete blocked](http://localhost:5173/#/rooms/new?state=blocked) |
+| Meeting rooms | Edit room | [Empty](http://localhost:5173/#/rooms/3/edit?state=empty) ? [Filled](http://localhost:5173/#/rooms/3/edit?state=filled) ? [Validation errors](http://localhost:5173/#/rooms/3/edit?state=errors) ? [Duplicate name](http://localhost:5173/#/rooms/3/edit?state=duplicate) ? [Saving](http://localhost:5173/#/rooms/3/edit?state=saving) ? [Saved](http://localhost:5173/#/rooms/3/edit?state=saved) ? [Server error](http://localhost:5173/#/rooms/3/edit?state=error) ? [Delete dialog](http://localhost:5173/#/rooms/3/edit?state=delete) ? [Delete blocked](http://localhost:5173/#/rooms/3/edit?state=blocked) |
+| Participants | Participant list | [Default](http://localhost:5173/#/participants?state=default) ? [Loading](http://localhost:5173/#/participants?state=loading) ? [Empty](http://localhost:5173/#/participants?state=empty) ? [No results](http://localhost:5173/#/participants?state=noresults) ? [Error](http://localhost:5173/#/participants?state=error) ? [Rows selected](http://localhost:5173/#/participants?state=selected) ? [Invite dialog](http://localhost:5173/#/participants?state=invite) ? [Invite: invalid emails](http://localhost:5173/#/participants?state=invite-errors) ? [Invite: sending](http://localhost:5173/#/participants?state=invite-sending) ? [Invite: partial failure](http://localhost:5173/#/participants?state=invite-partial) ? [Invite: sent](http://localhost:5173/#/participants?state=invite-done) |
+
+## Board verification
+
+Create the destination frames before linking controls. Batch screens by area, then verify each walkthrough in both directions where the app offers a return action. Preserve disabled controls. Keep controls without handlers, such as Help and the employee Join action, visually present without adding a destination. For saving and sending states, use the reviewer picker for outcomes unless a control in the source transitions there.
+
+Coverage: 15 catalog entries and 93 screen/state combinations, plus the entry index. This counts shared form and tab states once per catalog entry.
+
+Board publication and click-through testing in Miro are pending.
