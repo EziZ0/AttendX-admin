@@ -24,7 +24,7 @@ export const CURRENT_USER: User = {
     id: 1,
     name: 'Anna Kowalski',
     email: 'anna.kowalski@epam.com',
-    role: 'Employee', 
+    role: 'Admin', 
 };
 
 export interface Person {
