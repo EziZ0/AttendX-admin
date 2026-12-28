@@ -1,32 +1,26 @@
 import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { DropdownMenuBody, DropdownMenuButton, DropdownMenuSplitter, FlexSpacer, MainMenu, MainMenuAvatar, MainMenuButton, MainMenuIcon, Burger, BurgerButton, Text } from '@epam/uui';
+import { Badge, DropdownMenuBody, DropdownMenuButton, DropdownMenuSplitter, FlexSpacer, MainMenu, MainMenuAvatar, MainMenuButton, MainMenuIcon, Burger, BurgerButton, Text } from '@epam/uui';
 import { Dropdown } from '@epam/uui-components';
 import type { AdaptiveItemProps } from '@epam/uui-components';
-import { avatarUrl } from '../data';
+import { avatarUrl, CURRENT_USER } from '../data';
 import { CalendarIcon, HelpIcon, LockIcon, PersonIcon } from '../icons';
 
 interface NavLink { id: string; caption: string; path: string }
 
-const hostLinks: NavLink[] = [
-    { id: 'dashboard', caption: 'Dashboard', path: '/host' },
+const links: NavLink[] = [
+    { id: 'dashboard', caption: 'Dashboard', path: '/dashboard' },
     { id: 'meetings', caption: 'Meetings', path: '/meetings' },
     { id: 'rooms', caption: 'Rooms', path: '/rooms' },
-    { id: 'participants', caption: 'Participants', path: '/participants' },
-];
-const employeeLinks: NavLink[] = [
-    { id: 'dashboard', caption: 'Dashboard', path: '/employee' },
-    { id: 'meetings', caption: 'My meetings', path: '/meetings' },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
     const navigate = useNavigate();
     const { pathname } = useLocation();
-    const isEmployee = pathname.startsWith('/employee');
-    const links = isEmployee ? employeeLinks : hostLinks;
-    const userName = isEmployee ? 'Marcus Lee' : 'Anna Kowalski';
+    const userName = CURRENT_USER.name;
+    const userRole = CURRENT_USER.role;
 
-    const isActive = (l: NavLink) => (l.path === '/host' || l.path === '/employee' ? pathname === l.path : pathname.startsWith(l.path));
+    const isActive = (l: NavLink) => (l.path === '/dashboard' ? pathname === l.path : pathname.startsWith(l.path));
 
     const items: AdaptiveItemProps<{ caption?: string }>[] = [
         {
@@ -70,9 +64,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     renderTarget={ (props) => <MainMenuAvatar avatarUrl={ avatarUrl(userName) } rawProps={ { 'aria-label': `${userName} account menu` } } isDropdown { ...props } /> }
                     renderBody={ (props) => (
                         <DropdownMenuBody { ...props }>
-                            <DropdownMenuButton caption={ userName } icon={ PersonIcon } isDisabled />
-                            <DropdownMenuSplitter />
-                            <DropdownMenuButton caption={ isEmployee ? 'Switch to Host view' : 'Switch to Employee view' } onClick={ () => navigate(isEmployee ? '/host' : '/employee') } />
+                            <div style={ { padding: '12px 18px', borderBottom: '1px solid var(--uui-divider-light)' } }>
+                                <div style={ { display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' } }>
+                                    <PersonIcon />
+                                    <Text size="none" fontSize="14" lineHeight="18" fontWeight="600">{ userName }</Text>
+                                </div>
+                                <Badge caption={ userRole } size="18" color={ userRole === 'Admin' ? 'warning' : 'info' } fill="outline" />
+                            </div>
                             <DropdownMenuButton caption="Prototype index" onClick={ () => navigate('/') } />
                             <DropdownMenuSplitter />
                             <DropdownMenuButton caption="Sign out" icon={ LockIcon } onClick={ () => navigate('/auth/sign-in') } />

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Button, Panel, ProgressBar, SearchInput, Tabs, Tag, Text } from '@epam/uui';
+import { Button, Dropdown, DropdownMenuBody, DropdownMenuButton, FlexRow, NumericInput, Panel, ProgressBar, SearchInput, Tabs, Tag, Text } from '@epam/uui';
 import { AppShell } from '../../ui/AppShell';
 import { PageHeader } from '../../ui/PageHeader';
 import { DemoBar, useDemoState } from '../../ui/DemoBar';
@@ -8,7 +8,8 @@ import { EmptyState, ErrorState, SkeletonCard, SkeletonRows } from '../../ui/Sta
 import { RoomStatusIndicator } from '../../ui/Bits';
 import { ROOM_LIST_STATES } from '../../screens';
 import { meetings, rooms } from '../../data';
-import { AddIcon, EditIcon, ErrorIcon, GroupIcon, LocationIcon, SearchIcon } from '../../icons';
+import { getRoomPermissions } from '../../utils/permissions';
+import { AddIcon, EditIcon, ErrorIcon, FilterIcon, GroupIcon, LocationIcon, SearchIcon } from '../../icons';
 
 const HOURS = Array.from({ length: 11 }, (_, i) => 8 + i); // 08:00 - 18:00
 const toHours = (t: string) => { const [h, m] = t.split(':').map(Number); return h + m / 60; };
@@ -60,15 +61,79 @@ export function RoomList() {
     const [params] = useSearchParams();
     const [tab, setTab] = useState(params.get('tab') === 'availability' ? 'availability' : 'rooms');
     const [query, setQuery] = useState<string | undefined>();
+    const [minCapacity, setMinCapacity] = useState<string>('');
+    const [selectedEquipment, setSelectedEquipment] = useState<string[]>([]);
+
+    const roomPermissions = getRoomPermissions();
+
+    // Get all unique equipment
+    const allEquipment = Array.from(new Set(rooms.flatMap((r) => r.equipment)));
+
+    // Filter rooms
+    const filteredRooms = rooms.filter((room) => {
+        const matchesQuery = !query || room.name.toLowerCase().includes(query.toLowerCase()) || room.building.toLowerCase().includes(query.toLowerCase());
+        const matchesCapacity = !minCapacity || room.capacity >= parseInt(minCapacity, 10);
+        const matchesEquipment = selectedEquipment.length === 0 || selectedEquipment.every((eq) => room.equipment.includes(eq));
+        return matchesQuery && matchesCapacity && matchesEquipment;
+    });
+
+    // Group rooms by building
+    const roomsByBuilding = filteredRooms.reduce((acc, room) => {
+        if (!acc[room.building]) {
+            acc[room.building] = [];
+        }
+        acc[room.building].push(room);
+        return acc;
+    }, {} as Record<string, typeof rooms>);
+
+    const buildingNames = Object.keys(roomsByBuilding).sort();
 
     return (
         <AppShell>
-            <PageHeader title="Meeting rooms" subtitle="Manage rooms and check availability across buildings." actions={ <Button caption="Add room" icon={ AddIcon } color="primary" onClick={ () => navigate('/rooms/new') } /> } />
+            <PageHeader
+                title="Meeting rooms"
+                subtitle="Manage rooms and check availability across buildings."
+                actions={ roomPermissions.canEdit ? <Button caption="Add room" icon={ AddIcon } color="primary" onClick={ () => navigate('/rooms/new') } /> : undefined }
+            />
             <Panel background="surface-main" shadow cx="card">
-                <div className="tabs-bar"><Tabs items={ [{ id: 'rooms', caption: 'Rooms', count: rooms.length }, { id: 'availability', caption: 'Availability today' }] } value={ tab } onValueChange={ setTab } /></div>
+                <div className="tabs-bar"><Tabs items={ [{ id: 'rooms', caption: 'Rooms', count: filteredRooms.length }, { id: 'availability', caption: 'Availability today' }] } value={ tab } onValueChange={ setTab } /></div>
                 <div className="toolbar">
-                    <div className="toolbar__search"><SearchInput value={ state === 'noresults' ? 'projector 40' : query } onValueChange={ setQuery } placeholder="Search rooms" debounceDelay={ 300 } /></div>
-                    {state === 'noresults' && <><Tag caption="Capacity 40+" color="info" size="30" onClear={ () => {} } /><Tag caption="Projector" color="info" size="30" onClear={ () => {} } /></>}
+                    <div className="toolbar__search"><SearchInput value={ query } onValueChange={ setQuery } placeholder="Search by name or building" debounceDelay={ 300 } /></div>
+                    <FlexRow spacing="6">
+                        <NumericInput
+                            value={ minCapacity ? parseInt(minCapacity, 10) : null }
+                            onValueChange={ (val) => setMinCapacity(val ? String(val) : '') }
+                            placeholder="Min capacity"
+                            min={ 0 }
+                            max={ 100 }
+                        />
+                        <Dropdown
+                            renderTarget={ (props) => <Button { ...props } caption="Equipment" icon={ FilterIcon } fill="outline" color="secondary" /> }
+                            renderBody={ (props) => (
+                                <DropdownMenuBody { ...props }>
+                                    {allEquipment.map((eq) => (
+                                        <DropdownMenuButton
+                                            key={ eq }
+                                            caption={ eq }
+                                            onClick={ () => {
+                                                setSelectedEquipment((prev) =>
+                                                    prev.includes(eq) ? prev.filter((e) => e !== eq) : [...prev, eq]
+                                                );
+                                            } }
+                                            isSelected={ selectedEquipment.includes(eq) }
+                                        />
+                                    ))}
+                                </DropdownMenuBody>
+                            ) }
+                            placement="bottom-end"
+                        />
+                        {(minCapacity || selectedEquipment.length > 0) && (
+                            <Button caption="Clear filters" fill="ghost" color="secondary" onClick={ () => { setMinCapacity(''); setSelectedEquipment([]); } } />
+                        )}
+                    </FlexRow>
+                    {selectedEquipment.map((eq) => (
+                        <Tag key={ eq } caption={ eq } color="info" size="30" onClear={ () => setSelectedEquipment((prev) => prev.filter((e) => e !== eq)) } />
+                    ))}
                 </div>
 
                 {state === 'loading' && (tab === 'rooms'
@@ -80,31 +145,52 @@ export function RoomList() {
 
                 {state === 'default' && tab === 'availability' && <Availability />}
                 {state === 'default' && tab === 'rooms' && (
-                    <div className="card__body">
-                        <div className="grid grid--3">
-                            {rooms.map((r) => (
-                                <Panel key={ r.id } background="surface-main" shadow cx="room">
-                                    <div className="room__body">
-                                        <div className="room__head">
-                                            <Text size="none" fontSize="18" lineHeight="24" fontWeight="600">{r.name}</Text>
-                                            <RoomStatusIndicator status={ r.status } />
-                                        </div>
-                                        <div className="summary"><LocationIcon /><Text size="none" fontSize="14" lineHeight="18" color="secondary">{r.building}, floor {r.floor}</Text></div>
-                                        <div className="summary"><GroupIcon /><Text size="none" fontSize="14" lineHeight="18" color="secondary">Seats {r.capacity}</Text></div>
-                                        <div className="tags">{r.equipment.map((e) => <Tag key={ e } caption={ e } size="24" />)}</div>
-                                        <div className="util">
-                                            <div className="util__label"><Text size="none" fontSize="12" lineHeight="18" color="secondary">Booked today</Text><Text size="none" fontSize="12" lineHeight="18">{r.utilization}%</Text></div>
-                                            <ProgressBar progress={ r.utilization } hideLabel size="12" />
-                                        </div>
-                                        <div className="room__actions">
-                                            <Button caption="Edit" icon={ EditIcon } size="30" fill="outline" color="secondary" onClick={ () => navigate(`/rooms/${r.id}/edit`) } />
-                                            <Button caption="Book" size="30" color="primary" isDisabled={ r.status === 'Maintenance' } onClick={ () => navigate('/meetings/new') } />
-                                        </div>
+                    filteredRooms.length === 0 ? (
+                        <EmptyState
+                            icon={ SearchIcon }
+                            title="No rooms match your filters"
+                            description="Try adjusting your search criteria or clearing some filters."
+                            actionLabel="Clear filters"
+                            onAction={ () => { setQuery(''); setMinCapacity(''); setSelectedEquipment([]); } }
+                        />
+                    ) : (
+                        <div className="card__body">
+                            {buildingNames.map((buildingName) => (
+                                <div key={ buildingName } style={ { marginBottom: '24px' } }>
+                                    <div style={ { display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px', paddingBottom: '8px', borderBottom: '1px solid var(--uui-divider-light)' } }>
+                                        <LocationIcon />
+                                        <Text size="none" fontSize="18" lineHeight="24" fontWeight="600">{buildingName}</Text>
+                                        <Text size="none" fontSize="14" lineHeight="18" color="secondary">({roomsByBuilding[buildingName].length} {roomsByBuilding[buildingName].length === 1 ? 'room' : 'rooms'})</Text>
                                     </div>
-                                </Panel>
+                                    <div className="grid grid--3">
+                                        {roomsByBuilding[buildingName].map((r) => (
+                                            <Panel key={ r.id } background="surface-main" shadow cx="room">
+                                                <div className="room__body">
+                                                    <div className="room__head">
+                                                        <Text size="none" fontSize="18" lineHeight="24" fontWeight="600">{r.name}</Text>
+                                                        <RoomStatusIndicator status={ r.status } />
+                                                    </div>
+                                                    <div className="summary"><LocationIcon /><Text size="none" fontSize="14" lineHeight="18" color="secondary">Floor {r.floor}</Text></div>
+                                                    <div className="summary"><GroupIcon /><Text size="none" fontSize="14" lineHeight="18" color="secondary">Seats {r.capacity}</Text></div>
+                                                    <div className="tags">{r.equipment.map((e) => <Tag key={ e } caption={ e } size="24" />)}</div>
+                                                    <div className="util">
+                                                        <div className="util__label"><Text size="none" fontSize="12" lineHeight="18" color="secondary">Booked today</Text><Text size="none" fontSize="12" lineHeight="18">{r.utilization}%</Text></div>
+                                                        <ProgressBar progress={ r.utilization } hideLabel size="12" />
+                                                    </div>
+                                                    <div className="room__actions">
+                                                        {roomPermissions.canEdit && (
+                                                            <Button caption="Edit" icon={ EditIcon } size="30" fill="outline" color="secondary" onClick={ () => navigate(`/rooms/${r.id}/edit`) } />
+                                                        )}
+                                                        <Button caption="Book" size="30" color="primary" isDisabled={ r.status === 'Maintenance' } onClick={ () => navigate('/meetings/new') } />
+                                                    </div>
+                                                </div>
+                                            </Panel>
+                                        ))}
+                                    </div>
+                                </div>
                             ))}
                         </div>
-                    </div>
+                    )
                 )}
             </Panel>
             <DemoBar options={ ROOM_LIST_STATES } value={ state } onChange={ setState } />

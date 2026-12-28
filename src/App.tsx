@@ -5,11 +5,14 @@ import { SignIn } from './pages/auth/SignIn';
 import { ForgotPassword } from './pages/auth/ForgotPassword';
 import { ResetPassword } from './pages/auth/ResetPassword';
 import { Sso } from './pages/auth/Sso';
-import { HostDashboard } from './pages/HostDashboard';
-import { EmployeeDashboard } from './pages/EmployeeDashboard';
+import { Dashboard } from './pages/Dashboard';
 import { MeetingList } from './pages/meetings/MeetingList';
 import { MeetingForm } from './pages/meetings/MeetingForm';
 import { MeetingDetails } from './pages/meetings/MeetingDetails';
+import { StaticQRPreview } from './pages/meetings/StaticQRPreview';
+import { DynamicQRPresentation } from './pages/meetings/DynamicQRPresentation';
+import { ScanQR } from './pages/meetings/ScanQR';
+import { AttendanceReview } from './pages/meetings/AttendanceReview';
 import { RoomList } from './pages/rooms/RoomList';
 import { RoomForm } from './pages/rooms/RoomForm';
 import { ParticipantList } from './pages/participants/ParticipantList';
@@ -30,11 +33,14 @@ export function App() {
                 <Route path="/auth/forgot" element={ <ForgotPassword /> } />
                 <Route path="/auth/reset" element={ <ResetPassword /> } />
                 <Route path="/auth/sso" element={ <Sso /> } />
-                <Route path="/host" element={ <HostDashboard /> } />
-                <Route path="/employee" element={ <EmployeeDashboard /> } />
+                <Route path="/dashboard" element={ <Dashboard /> } />
                 <Route path="/meetings" element={ <MeetingList /> } />
                 <Route path="/meetings/new" element={ <MeetingForm /> } />
                 <Route path="/meetings/:id/edit" element={ <MeetingForm /> } />
+                <Route path="/meetings/:id/qr/static" element={ <StaticQRPreview /> } />
+                <Route path="/meetings/:id/qr/dynamic" element={ <DynamicQRPresentation /> } />
+                <Route path="/meetings/:id/scan" element={ <ScanQR /> } />
+                <Route path="/meetings/:id/attendance/review" element={ <AttendanceReview /> } />
                 <Route path="/meetings/:id" element={ <MeetingDetails /> } />
                 <Route path="/rooms" element={ <RoomList /> } />
                 <Route path="/rooms/new" element={ <RoomForm /> } />

@@ -4,6 +4,28 @@ export type MeetingStatus = 'Scheduled' | 'In progress' | 'Completed' | 'Cancell
 export type MeetingType = 'In person' | 'Online' | 'Hybrid';
 export type RoomStatus = 'Available' | 'Occupied' | 'Maintenance';
 export type Response = 'Accepted' | 'Pending' | 'Declined';
+export type AttendanceMethod = 'Static QR' | 'Dynamic QR' | 'None';
+export type AttendanceStatus = 'Present' | 'Absent' | 'Needs Review' | 'Not Marked';
+export type ValidationStatus = 'Valid' | 'Different Location' | 'Permission Denied' | 'Location Unavailable' | 'Invalid QR' | 'Expired QR' | 'Already Scanned' | 'Window Closed';
+export type QRSessionType = 'Entry' | 'Exit';
+export type MeetingPhase = 'Not Started' | 'Started' | 'Entry QR Active' | 'In Progress' | 'Exit QR Active' | 'Ended' | 'Attendance Finalized';
+export type UserRole = 'Admin' | 'Employee';
+
+export interface User {
+    id: number;
+    name: string;
+    email: string;
+    role: UserRole;
+}
+
+// Current logged-in user (can be changed for demo purposes)
+// Switch role between 'Admin' and 'Employee' to test different permission levels
+export const CURRENT_USER: User = {
+    id: 1,
+    name: 'Anna Kowalski',
+    email: 'anna.kowalski@epam.com',
+    role: 'Admin', 
+};
 
 export interface Person {
     id: number;
@@ -38,6 +60,62 @@ export interface Meeting {
     participantIds: number[];
     status: MeetingStatus;
     agenda?: string;
+    attendanceMethod: AttendanceMethod;
+    attendanceConfig?: AttendanceConfig;
+    phase?: MeetingPhase;
+    staticQRCode?: string;
+}
+
+export interface AttendanceConfig {
+    method: AttendanceMethod;
+    windowMinutes: number;
+    buildingId: string;
+    buildingRadius: number;
+    requireLocation: boolean;
+}
+
+export interface Building {
+    id: string;
+    name: string;
+    address: string;
+    latitude: number;
+    longitude: number;
+}
+
+export interface QRSession {
+    id: number;
+    meetingId: number;
+    type: QRSessionType;
+    startedAt: string;
+    endedAt: string | null;
+    currentQRCode: string;
+    lastRotatedAt: string;
+    scannedParticipants: number[];
+}
+
+export interface AttendanceScan {
+    id: number;
+    meetingId: number;
+    participantId: number;
+    sessionType: QRSessionType;
+    scannedAt: string;
+    qrCode: string;
+    latitude: number | null;
+    longitude: number | null;
+    locationAccuracy: number | null;
+    validationStatus: ValidationStatus;
+}
+
+export interface AttendanceRecord {
+    meetingId: number;
+    participantId: number;
+    attendanceStatus: AttendanceStatus;
+    validationStatus: ValidationStatus | null;
+    entryScan: AttendanceScan | null;
+    exitScan: AttendanceScan | null;
+    manualOverride: boolean;
+    overrideReason: string | null;
+    finalizedAt: string | null;
 }
 
 export const people: Person[] = [
@@ -66,16 +144,49 @@ export const rooms: Room[] = [
     { id: 8, name: 'Horizon', building: 'HQ South', floor: 5, capacity: 16, equipment: ['Projector', 'Video conferencing'], status: 'Available', utilization: 55 },
 ];
 
+export const buildings: Building[] = [
+    { id: 'hq-north', name: 'HQ North', address: '123 Main St', latitude: 40.7580, longitude: -73.9855 },
+    { id: 'hq-south', name: 'HQ South', address: '456 Elm St', latitude: 40.7489, longitude: -73.9680 },
+    { id: 'annex', name: 'Annex', address: '789 Oak Ave', latitude: 40.7614, longitude: -73.9776 },
+];
+
 export const meetings: Meeting[] = [
-    { id: 101, title: 'Sprint planning', date: 'Tue, 22 Dec', start: '09:30', end: '10:30', roomId: 1, type: 'Hybrid', host: 1, participantIds: [1, 2, 3, 4, 5], status: 'In progress', agenda: 'Review backlog, confirm sprint goal, capacity check.' },
-    { id: 102, title: 'Design review: booking flow', date: 'Tue, 22 Dec', start: '11:00', end: '12:00', roomId: 2, type: 'In person', host: 3, participantIds: [3, 6, 7, 1], status: 'Scheduled' },
-    { id: 103, title: 'Client sync - Northwind', date: 'Tue, 22 Dec', start: '14:00', end: '15:00', roomId: null, type: 'Online', host: 1, participantIds: [1, 6, 11], status: 'Scheduled' },
-    { id: 104, title: 'Quarterly business review', date: 'Wed, 23 Dec', start: '10:00', end: '12:00', roomId: 5, type: 'Hybrid', host: 11, participantIds: [1, 2, 3, 4, 6, 9, 11], status: 'Scheduled' },
-    { id: 105, title: 'Onboarding: new joiners', date: 'Wed, 23 Dec', start: '15:00', end: '16:00', roomId: 6, type: 'In person', host: 9, participantIds: [9, 7, 12], status: 'Scheduled' },
-    { id: 106, title: 'Architecture deep-dive', date: 'Thu, 24 Dec', start: '13:00', end: '14:30', roomId: 3, type: 'Hybrid', host: 4, participantIds: [4, 2, 8, 1], status: 'Scheduled' },
-    { id: 107, title: 'Retrospective', date: 'Mon, 21 Dec', start: '16:00', end: '17:00', roomId: 7, type: 'In person', host: 1, participantIds: [1, 2, 3, 5], status: 'Completed' },
-    { id: 108, title: 'Vendor call', date: 'Mon, 21 Dec', start: '11:30', end: '12:00', roomId: null, type: 'Online', host: 11, participantIds: [11, 10], status: 'Cancelled' },
-    { id: 109, title: 'Hiring panel - Backend', date: 'Fri, 25 Dec', start: '10:00', end: '11:00', roomId: 2, type: 'In person', host: 4, participantIds: [4, 9], status: 'Draft' },
+    { id: 101, title: 'Sprint planning', date: 'Mon, 28 Dec', start: '11:30', end: '12:30', roomId: 1, type: 'Hybrid', host: 1, participantIds: [1, 2, 3, 4, 5], status: 'In progress', agenda: 'Review backlog, confirm sprint goal, capacity check.', attendanceMethod: 'Dynamic QR', phase: 'Entry QR Active', attendanceConfig: { method: 'Dynamic QR', windowMinutes: 15, buildingId: 'hq-north', buildingRadius: 100, requireLocation: true } },
+    { id: 102, title: 'Design review: booking flow', date: 'Tue, 22 Dec', start: '11:00', end: '12:00', roomId: 2, type: 'In person', host: 3, participantIds: [3, 6, 7, 1], status: 'Scheduled', attendanceMethod: 'Static QR', phase: 'Not Started', staticQRCode: 'MTG-102-STATIC-1735036800000', attendanceConfig: { method: 'Static QR', windowMinutes: 15, buildingId: 'hq-north', buildingRadius: 100, requireLocation: true } },
+    { id: 103, title: 'Client sync - Northwind', date: 'Tue, 22 Dec', start: '14:00', end: '15:00', roomId: null, type: 'Online', host: 1, participantIds: [1, 6, 11], status: 'Scheduled', attendanceMethod: 'None' },
+    { id: 104, title: 'Quarterly business review', date: 'Wed, 23 Dec', start: '10:00', end: '12:00', roomId: 5, type: 'Hybrid', host: 11, participantIds: [1, 2, 3, 4, 6, 9, 11], status: 'Scheduled', attendanceMethod: 'Dynamic QR', phase: 'Not Started', attendanceConfig: { method: 'Dynamic QR', windowMinutes: 20, buildingId: 'hq-south', buildingRadius: 150, requireLocation: true } },
+    { id: 105, title: 'Onboarding: new joiners', date: 'Wed, 23 Dec', start: '15:00', end: '16:00', roomId: 6, type: 'In person', host: 9, participantIds: [9, 7, 12], status: 'Scheduled', attendanceMethod: 'Static QR', phase: 'Not Started', staticQRCode: 'MTG-105-STATIC-1735053600000', attendanceConfig: { method: 'Static QR', windowMinutes: 10, buildingId: 'hq-south', buildingRadius: 100, requireLocation: false } },
+    { id: 106, title: 'Architecture deep-dive', date: 'Thu, 24 Dec', start: '13:00', end: '14:30', roomId: 3, type: 'Hybrid', host: 4, participantIds: [4, 2, 8, 1], status: 'Scheduled', attendanceMethod: 'None' },
+    { id: 107, title: 'Retrospective', date: 'Mon, 21 Dec', start: '16:00', end: '17:00', roomId: 7, type: 'In person', host: 1, participantIds: [1, 2, 3, 5], status: 'Completed', attendanceMethod: 'Dynamic QR', phase: 'Attendance Finalized', attendanceConfig: { method: 'Dynamic QR', windowMinutes: 15, buildingId: 'hq-south', buildingRadius: 100, requireLocation: true } },
+    { id: 108, title: 'Vendor call', date: 'Mon, 21 Dec', start: '11:30', end: '12:00', roomId: null, type: 'Online', host: 11, participantIds: [11, 10], status: 'Cancelled', attendanceMethod: 'None' },
+    { id: 109, title: 'Hiring panel - Backend', date: 'Fri, 25 Dec', start: '10:00', end: '11:00', roomId: 2, type: 'In person', host: 4, participantIds: [4, 9], status: 'Draft', attendanceMethod: 'Static QR', attendanceConfig: { method: 'Static QR', windowMinutes: 15, buildingId: 'hq-north', buildingRadius: 100, requireLocation: true } },
+];
+
+export const qrSessions: QRSession[] = [
+    { id: 1, meetingId: 101, type: 'Entry', startedAt: '2026-12-22T09:25:00Z', endedAt: null, currentQRCode: 'MTG-101-ENTRY-1735036500789', lastRotatedAt: '2026-12-22T09:32:45Z', scannedParticipants: [1, 2, 3] },
+];
+
+export const attendanceScans: AttendanceScan[] = [
+    { id: 1, meetingId: 101, participantId: 1, sessionType: 'Entry', scannedAt: '2026-12-22T09:28:15Z', qrCode: 'MTG-101-ENTRY-1735036500123', latitude: 40.7581, longitude: -73.9856, locationAccuracy: 10, validationStatus: 'Valid' },
+    { id: 2, meetingId: 101, participantId: 2, sessionType: 'Entry', scannedAt: '2026-12-22T09:30:42Z', qrCode: 'MTG-101-ENTRY-1735036500456', latitude: 40.7579, longitude: -73.9854, locationAccuracy: 15, validationStatus: 'Valid' },
+    { id: 3, meetingId: 101, participantId: 3, sessionType: 'Entry', scannedAt: '2026-12-22T09:32:18Z', qrCode: 'MTG-101-ENTRY-1735036500789', latitude: 40.7620, longitude: -73.9900, locationAccuracy: 20, validationStatus: 'Different Location' },
+    { id: 4, meetingId: 107, participantId: 1, sessionType: 'Entry', scannedAt: '2026-12-21T15:58:00Z', qrCode: 'MTG-107-ENTRY-1734969480000', latitude: 40.7490, longitude: -73.9681, locationAccuracy: 12, validationStatus: 'Valid' },
+    { id: 5, meetingId: 107, participantId: 1, sessionType: 'Exit', scannedAt: '2026-12-21T16:59:30Z', qrCode: 'MTG-107-EXIT-1734973170000', latitude: 40.7488, longitude: -73.9679, locationAccuracy: 10, validationStatus: 'Valid' },
+    { id: 6, meetingId: 107, participantId: 2, sessionType: 'Entry', scannedAt: '2026-12-21T15:59:15Z', qrCode: 'MTG-107-ENTRY-1734969555000', latitude: 40.7491, longitude: -73.9682, locationAccuracy: 8, validationStatus: 'Valid' },
+    { id: 7, meetingId: 107, participantId: 2, sessionType: 'Exit', scannedAt: '2026-12-21T17:00:05Z', qrCode: 'MTG-107-EXIT-1734973205000', latitude: 40.7489, longitude: -73.9680, locationAccuracy: 11, validationStatus: 'Valid' },
+    { id: 8, meetingId: 107, participantId: 3, sessionType: 'Entry', scannedAt: '2026-12-21T16:02:30Z', qrCode: 'MTG-107-ENTRY-1734969750000', latitude: 40.7492, longitude: -73.9683, locationAccuracy: 14, validationStatus: 'Valid' },
+];
+
+export const attendanceRecords: AttendanceRecord[] = [
+    { meetingId: 101, participantId: 1, attendanceStatus: 'Present', validationStatus: 'Valid', entryScan: attendanceScans[0], exitScan: null, manualOverride: false, overrideReason: null, finalizedAt: null },
+    { meetingId: 101, participantId: 2, attendanceStatus: 'Present', validationStatus: 'Valid', entryScan: attendanceScans[1], exitScan: null, manualOverride: false, overrideReason: null, finalizedAt: null },
+    { meetingId: 101, participantId: 3, attendanceStatus: 'Needs Review', validationStatus: 'Different Location', entryScan: attendanceScans[2], exitScan: null, manualOverride: false, overrideReason: null, finalizedAt: null },
+    { meetingId: 101, participantId: 4, attendanceStatus: 'Not Marked', validationStatus: null, entryScan: null, exitScan: null, manualOverride: false, overrideReason: null, finalizedAt: null },
+    { meetingId: 101, participantId: 5, attendanceStatus: 'Not Marked', validationStatus: null, entryScan: null, exitScan: null, manualOverride: false, overrideReason: null, finalizedAt: null },
+    { meetingId: 107, participantId: 1, attendanceStatus: 'Present', validationStatus: 'Valid', entryScan: attendanceScans[3], exitScan: attendanceScans[4], manualOverride: false, overrideReason: null, finalizedAt: '2026-12-21T17:30:00Z' },
+    { meetingId: 107, participantId: 2, attendanceStatus: 'Present', validationStatus: 'Valid', entryScan: attendanceScans[5], exitScan: attendanceScans[6], manualOverride: false, overrideReason: null, finalizedAt: '2026-12-21T17:30:00Z' },
+    { meetingId: 107, participantId: 3, attendanceStatus: 'Needs Review', validationStatus: 'Valid', entryScan: attendanceScans[7], exitScan: null, manualOverride: true, overrideReason: 'Left early due to emergency', finalizedAt: '2026-12-21T17:30:00Z' },
+    { meetingId: 107, participantId: 5, attendanceStatus: 'Absent', validationStatus: null, entryScan: null, exitScan: null, manualOverride: true, overrideReason: 'Did not attend', finalizedAt: '2026-12-21T17:30:00Z' },
 ];
 
 export const equipmentOptions = ['Display', 'Projector', 'Video conferencing', 'Microphones', 'Whiteboard', 'Accessibility loop'];
@@ -83,6 +194,10 @@ export const buildingOptions = [{ id: 'HQ North', name: 'HQ North' }, { id: 'HQ 
 
 export const personById = (id: number) => people.find((p) => p.id === id)!;
 export const roomById = (id: number | null) => rooms.find((r) => r.id === id);
+export const buildingById = (id: string | undefined) => buildings.find((b) => b.id === id);
+export const meetingById = (id: number) => meetings.find((m) => m.id === id);
+export const attendanceRecordsByMeeting = (meetingId: number) => attendanceRecords.filter((r) => r.meetingId === meetingId);
+export const qrSessionByMeeting = (meetingId: number, type?: QRSessionType) => qrSessions.find((s) => s.meetingId === meetingId && (!type || s.type === type));
 
 // Initials avatar as an inline SVG data URI, so the prototype needs no image assets.
 const avatarColors = ['#007BBD', '#528500', '#860F9E', '#C03316', '#9F6B04', '#0954A5', '#0B6F6F', '#AE1955'];

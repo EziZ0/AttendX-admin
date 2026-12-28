@@ -9,8 +9,8 @@ import { DemoBar, useDemoState } from '../../ui/DemoBar';
 import { EmptyState, ErrorState, SkeletonRows } from '../../ui/States';
 import { MeetingStatusIndicator, ParticipantStack } from '../../ui/Bits';
 import { MEETING_LIST_STATES } from '../../screens';
-import { Meeting, meetings, roomById } from '../../data';
-import { AddIcon, CalendarIcon, CopyIcon, DeleteIcon, DownloadIcon, EditIcon, ErrorIcon, FilterIcon, MoreIcon, SearchIcon } from '../../icons';
+import { CURRENT_USER, Meeting, meetings, roomById } from '../../data';
+import { AddIcon, CalendarIcon, DeleteIcon, DownloadIcon, EditIcon, ErrorIcon, FilterIcon, MoreIcon, SearchIcon } from '../../icons';
 
 const tabs = [
     { id: 'upcoming', caption: 'Upcoming', count: 6 },
@@ -58,20 +58,26 @@ export function MeetingList() {
         { key: 'status', alignSelf: 'center', caption: 'Status', width: 140, isSortable: true, render: (m) => <MeetingStatusIndicator status={ m.status } /> },
         {
             key: 'actions', width: 54, fix: 'right', alignSelf: 'center', allowResizing: false,
-            render: (m) => (
-                <Dropdown
-                    placement="bottom-end"
-                    renderTarget={ (p) => <IconButton icon={ MoreIcon } color="secondary" rawProps={ { 'aria-label': `Actions for ${m.title}` } } { ...p } /> }
-                    renderBody={ (p) => (
-                        <DropdownMenuBody { ...p }>
-                            <DropdownMenuButton caption="Edit" icon={ EditIcon } onClick={ () => navigate(`/meetings/${m.id}/edit`) } />
-                            <DropdownMenuButton caption="Duplicate" icon={ CopyIcon } />
-                            <DropdownMenuSplitter />
-                            <DropdownMenuButton caption="Cancel meeting" icon={ DeleteIcon } />
-                        </DropdownMenuBody>
-                    ) }
-                />
-            ),
+            render: (m) => {
+                const isHost = m.host === CURRENT_USER.id;
+
+                // Only show actions for meetings hosted by the current user
+                if (!isHost) return null;
+
+                return (
+                    <Dropdown
+                        placement="bottom-end"
+                        renderTarget={ (p) => <IconButton icon={ MoreIcon } color="secondary" rawProps={ { 'aria-label': `Actions for ${m.title}` } } { ...p } /> }
+                        renderBody={ (p) => (
+                            <DropdownMenuBody { ...p }>
+                                <DropdownMenuButton caption="Edit" icon={ EditIcon } onClick={ () => navigate(`/meetings/${m.id}/edit`) } />
+                                <DropdownMenuSplitter />
+                                <DropdownMenuButton caption="Cancel meeting" icon={ DeleteIcon } />
+                            </DropdownMenuBody>
+                        ) }
+                    />
+                );
+            },
         },
     ], [navigate]);
 

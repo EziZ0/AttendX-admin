@@ -15,12 +15,12 @@ export function PrototypeIndex() {
                 <div className="brand"><span className="brand__mark"><CalendarIcon /></span><Text size="none" fontSize="20" lineHeight="24" fontWeight="600">Meetings Portal</Text></div>
                 <Text size="none" fontSize="36" lineHeight="42" fontWeight="600">UUI prototype</Text>
                 <Text size="none" fontSize="16" lineHeight="24" color="secondary" cx="index__lead">
-                    {screens.length} screens and {total} states built with the EPAM UUI Promo theme. Nothing here saves data: each screen has a state switcher at the bottom, and every state also has its own link below.
+                    {screens.length} screens and {total} states built with the EPAM UUI Promo theme. This unified prototype demonstrates QR-based attendance tracking with both static and dynamic methods. Nothing here saves data: each screen has a state switcher at the bottom, and every state also has its own link below.
                 </Text>
                 <div className="index__cta">
                     <Button caption="Start at sign in" color="primary" onClick={ () => navigate('/auth/sign-in') } />
-                    <Button caption="Host dashboard" fill="outline" color="secondary" onClick={ () => navigate('/host') } />
-                    <Button caption="Employee dashboard" fill="outline" color="secondary" onClick={ () => navigate('/employee') } />
+                    <Button caption="Go to dashboard" fill="outline" color="secondary" onClick={ () => navigate('/dashboard') } />
+                    <Button caption="View all screens" fill="outline" color="secondary" onClick={ () => window.scrollTo(0, 500) } />
                 </div>
             </header>
 

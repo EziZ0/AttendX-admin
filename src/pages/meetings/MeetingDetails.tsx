@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Badge, Button, Checkbox, ErrorAlert, Panel, StatusIndicator, Text, TextArea } from '@epam/uui';
 import { AppShell } from '../../ui/AppShell';
@@ -9,8 +9,9 @@ import { Field } from '../../ui/FormKit';
 import { EmptyState, SkeletonCard, SkeletonRows } from '../../ui/States';
 import { MeetingStatusIndicator, PersonCell } from '../../ui/Bits';
 import { MEETING_DETAIL_STATES } from '../../screens';
-import { meetings, personById, roomById } from '../../data';
-import { CalendarIcon, ClockIcon, EditIcon, ErrorIcon, GroupIcon, LocationIcon } from '../../icons';
+import { attendanceRecordsByMeeting, CURRENT_USER, meetings, personById, roomById } from '../../data';
+import { getMeetingPermissions } from '../../utils/permissions';
+import { CalendarIcon, CheckIcon, ClockIcon, EditIcon, ErrorIcon, GroupIcon, LocationIcon, SearchIcon } from '../../icons';
 
 const responses = ['Accepted', 'Accepted', 'Pending', 'Declined', 'Accepted'] as const;
 const responseTone = { Accepted: 'success', Pending: 'warning', Declined: 'critical' } as const;
@@ -21,6 +22,52 @@ export function MeetingDetails() {
     const m = meetings.find((x) => x.id === 102)!;
     const room = roomById(m.roomId);
     const cancelled = state === 'cancelled';
+
+    const permissions = getMeetingPermissions(m);
+    const hasStaticQR = m.attendanceMethod === 'Static QR';
+    const hasDynamicQR = m.attendanceMethod === 'Dynamic QR';
+    const hasAttendance = m.attendanceMethod !== 'None';
+    const phase = state === 'attendance-active' ? 'Entry QR Active' : m.phase || 'Not Started';
+
+    const attendanceRecords = useMemo(() => attendanceRecordsByMeeting(m.id), [m.id]);
+    const presentCount = attendanceRecords.filter((r) => r.attendanceStatus === 'Present').length;
+    const needsReviewCount = attendanceRecords.filter((r) => r.attendanceStatus === 'Needs Review').length;
+
+    // Build contextual actions based on permissions
+    const actions: React.ReactNode[] = [];
+
+    if (!cancelled) {
+        // Host actions
+        if (permissions.canStartMeeting && phase === 'Not Started') {
+            actions.push(<Button key="start" caption="Start Meeting" color="primary" onClick={ () => setState('attendance-active') } />);
+        }
+        if (permissions.canViewQR && hasStaticQR) {
+            actions.push(<Button key="view-qr" caption="View Static QR" icon={ SearchIcon } fill="outline" color="secondary" onClick={ () => navigate(`/meetings/${m.id}/qr/static`) } />);
+        }
+        if (permissions.canStartQR && hasDynamicQR && phase === 'Started') {
+            actions.push(<Button key="start-entry" caption="Start Entry QR" color="primary" onClick={ () => navigate(`/meetings/${m.id}/qr/dynamic?session=entry`) } />);
+        }
+        if (permissions.canStopQR && hasDynamicQR && phase === 'Entry QR Active') {
+            actions.push(<Button key="stop-entry" caption="Stop Entry QR" color="critical" fill="outline" onClick={ () => setState('default') } />);
+        }
+        if (permissions.canStartQR && hasDynamicQR && phase === 'In Progress') {
+            actions.push(<Button key="start-exit" caption="Start Exit QR" color="primary" onClick={ () => navigate(`/meetings/${m.id}/qr/dynamic?session=exit`) } />);
+        }
+        if (permissions.canReviewAttendance && hasAttendance && (phase === 'Ended' || phase === 'In Progress' || needsReviewCount > 0)) {
+            actions.push(<Button key="review" caption="Review Attendance" icon={ CheckIcon } fill="outline" color="secondary" onClick={ () => navigate(`/meetings/${m.id}/attendance/review`) } />);
+        }
+        if (permissions.canEditMeeting) {
+            actions.push(<Button key="edit" caption="Edit" icon={ EditIcon } fill="outline" color="secondary" onClick={ () => navigate(`/meetings/${m.id}/edit`) } />);
+        }
+        if (permissions.canDeleteMeeting) {
+            actions.push(<Button key="cancel" caption="Cancel Meeting" color="critical" fill="outline" onClick={ () => setState('cancel') } />);
+        }
+
+        // Participant actions
+        if (permissions.canScanQR && phase !== 'Not Started') {
+            actions.push(<Button key="scan" caption="Scan QR" color="primary" onClick={ () => navigate(`/meetings/${m.id}/scan`) } />);
+        }
+    }
 
     return (
         <AppShell>
@@ -40,12 +87,7 @@ export function MeetingDetails() {
                         title={ state === 'loading' ? 'Loading meeting...' : m.title }
                         subtitle={ state === 'loading' ? undefined : `${m.date}, ${m.start}-${m.end}` }
                         backTo={ { label: 'Meetings', path: '/meetings' } }
-                        actions={ state !== 'loading' && (
-                            <>
-                                <Button caption="Edit" icon={ EditIcon } fill="outline" color="secondary" isDisabled={ cancelled } onClick={ () => navigate(`/meetings/${m.id}/edit`) } />
-                                <Button caption="Cancel meeting" color="critical" fill="outline" isDisabled={ cancelled } onClick={ () => setState('cancel') } />
-                            </>
-                        ) }
+                        actions={ state !== 'loading' && actions.length > 0 && <>{actions}</> }
                     />
                     {cancelled && (
                         <div className="form-alerts">
@@ -80,21 +122,41 @@ export function MeetingDetails() {
                                         </div>
                                     </div>
                                 </Panel>
+
+                                {hasAttendance && permissions.canReviewAttendance && (
+                                    <Panel background="surface-main" shadow cx="card">
+                                        <div className="card__head">
+                                            <Text size="none" fontSize="18" lineHeight="24" fontWeight="600">Attendance Tracking</Text>
+                                            <Badge caption={ m.attendanceMethod } size="24" color="info" fill="outline" />
+                                        </div>
+                                        <div className="card__body">
+                                            <div className="detail-grid">
+                                                <div className="summary">
+                                                    <div>
+                                                        <Text size="none" fontSize="12" lineHeight="18" color="secondary">Status</Text>
+                                                        <StatusIndicator caption={ phase } color="info" size="24" fill="outline" />
+                                                    </div>
+                                                </div>
+                                                <div className="summary">
+                                                    <div>
+                                                        <Text size="none" fontSize="12" lineHeight="18" color="secondary">Recorded</Text>
+                                                        <Text size="none" fontSize="20" lineHeight="24" fontWeight="600">
+                                                            {presentCount} / {m.participantIds.length}
+                                                        </Text>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            {needsReviewCount > 0 && (
+                                                <ErrorAlert size="36">
+                                                    <Text size="none" fontSize="14" lineHeight="18">
+                                                        {needsReviewCount} participant{needsReviewCount > 1 ? 's' : ''} need{needsReviewCount === 1 ? 's' : ''} review
+                                                    </Text>
+                                                </ErrorAlert>
+                                            )}
+                                        </div>
+                                    </Panel>
+                                )}
                             </div>
-                            <Panel background="surface-main" shadow cx="card">
-                                <div className="card__head"><Text size="none" fontSize="18" lineHeight="24" fontWeight="600">Participants ({m.participantIds.length})</Text></div>
-                                <ul className="rows rows--split">
-                                    {m.participantIds.map((pid, i) => {
-                                        const r = cancelled ? 'Declined' : responses[i % responses.length];
-                                        return (
-                                            <li key={ pid } className="rows__item">
-                                                <PersonCell person={ personById(pid) } showEmail={ false } />
-                                                <StatusIndicator caption={ cancelled ? 'Notified' : r } color={ cancelled ? 'neutral' : responseTone[r] } size="24" fill="outline" />
-                                            </li>
-                                        );
-                                    })}
-                                </ul>
-                            </Panel>
                         </div>
                     )}
                 </>

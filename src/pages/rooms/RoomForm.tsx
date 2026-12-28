@@ -5,10 +5,13 @@ import { Button, CheckboxGroup, ErrorAlert, LinkButton, NumericInput, Panel, Pic
 import { AppShell } from '../../ui/AppShell';
 import { PageHeader } from '../../ui/PageHeader';
 import { DemoBar, useDemoState } from '../../ui/DemoBar';
+import { EmptyState } from '../../ui/States';
 import { Dialog } from '../../ui/Dialog';
 import { Field, FormActions, SubmitButton } from '../../ui/FormKit';
 import { ROOM_FORM_STATES } from '../../screens';
 import { buildingOptions, equipmentOptions, meetings, roomById } from '../../data';
+import { getRoomPermissions } from '../../utils/permissions';
+import { ErrorIcon } from '../../icons';
 
 interface Values {
     name: string;
@@ -41,6 +44,27 @@ export function RoomForm() {
     const [v, setV] = useState<Values>(blank);
     const set = <K extends keyof Values>(key: K) => (value: Values[K]) => setV((p) => ({ ...p, [key]: value }));
     useEffect(() => { setV(presets[state]); }, [state]);
+
+    // Check permissions - only admins can edit rooms
+    const roomPermissions = getRoomPermissions();
+    if (!roomPermissions.canEdit) {
+        return (
+            <AppShell>
+                <PageHeader
+                    title="Access Denied"
+                    backTo={ { label: 'Rooms', path: '/rooms' } }
+                />
+                <EmptyState
+                    icon={ ErrorIcon }
+                    title="Access Denied"
+                    description="Only administrators can create or edit room details."
+                    actionLabel="Back to Rooms"
+                    onAction={ () => navigate('/rooms') }
+                />
+                <DemoBar options={ ROOM_FORM_STATES } value={ state } onChange={ setState } />
+            </AppShell>
+        );
+    }
 
     const buildingDs = useArrayDataSource<{ id: string; name: string }, string, unknown>({ items: buildingOptions }, []);
     const saving = state === 'saving';
